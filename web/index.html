@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyderabad Traffic Signal Control Study — Fixed timers vs Central AI vs Smart junctions</title>
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css?v=14">
+</head>
+<body id="top">
+
+<header class="gov">
+  <div class="gov-in">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 24 32" aria-hidden="true"><rect x="3" y="1" width="18" height="30" rx="5" fill="#0b2a4a" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="9" r="3.4" fill="#e5484d"/><circle cx="12" cy="16" r="3.4" fill="#f5b800"/><circle cx="12" cy="23" r="3.4" fill="#2fb36d"/></svg>
+      <div>
+        <div class="t1">Hyderabad Traffic Signal Control Study</div>
+        <div class="t2">Hitech City–Gachibowli corridor · <b id="hdrCount">—</b></div>
+      </div>
+    </div>
+    <div class="gov-r">
+      <span class="chip"><i></i>Simulation replay</span>
+      <button id="btnHelp" class="ghost" title="How to read this page (?)">Guide</button>
+      <button id="btnCsv" class="ghost" title="Download all results as CSV">Export data</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="summary">
+  <div class="sum-t">
+    <div class="eyebrow">Signal-control benchmark</div>
+    <h1>Can AI signal control beat fixed timers?</h1>
+    <p>Three ways of running the same traffic signals, tested on identical random traffic across six scenarios on real road geometry from OpenStreetMap. Traffic demand is simulated.</p>
+  </div>
+  <div class="hero-kpis" id="heroK"></div>
+</section>
+
+<section class="toolbar" id="toolbar" aria-label="Playback controls">
+  <div class="tb-row"><nav class="scn" id="scn" aria-label="Scenarios"></nav></div>
+  <div class="tb-row ctrls">
+    <button id="btnPlay" class="primary">Pause</button>
+    <button id="btnRestart">Restart</button>
+    <div class="clock"><span id="clockTxt">0:00</span><small>/ <b id="durTxt">30:00</b> sim time</small></div>
+    <input id="scrub" type="range" min="0" max="1800" value="0" step="1" aria-label="Simulation time">
+    <label class="ctl"><span>Speed</span>
+      <select id="speed"><option value="5">5×</option><option value="10">10×</option><option value="20" selected>20×</option><option value="40">40×</option><option value="90">90×</option><option value="180">180×</option></select></label>
+    <label class="ctl"><span>Baseline</span>
+      <select id="baseline"><option value="fixed30">Fixed 30 s</option><option value="fixed60">Fixed 60 s</option></select></label>
+    <select id="scenario" hidden aria-hidden="true"></select>
+    <button id="btnTour" title="Cycle through every scenario automatically (T)">Auto-cycle</button>
+    <button id="btnBrain" title="Show how each controller is connected (B)">Controller links</button>
+  </div>
+  <div id="scenarioNote" class="note"></div>
+</section>
+
+<div class="sechead"><h2>Live comparison</h2><p>Same roads, same traffic, three signal-control strategies.</p></div>
+
+<section class="race" id="race"></section>
+
+<div class="maplegend" aria-label="Map legend">
+  <span><i class="g1"></i>Free flow</span><span><i class="g2"></i>Building up</span><span><i class="g3"></i>Congested</span>
+  <span><i class="dot" style="background:#1e9e55"></i>Green</span><span><i class="dot" style="background:#d93025"></i>Red</span><span><i class="dot" style="background:#f2a900"></i>Changing</span>
+  <span><i class="str" style="background:#1d4fa3"></i>Moving vehicle</span><span><i class="str" style="background:#d93025"></i>Vehicle waiting at red</span>
+  <span class="lg-tip">Hover a junction to compare it on all three maps; click for its timeline.</span>
+</div>
+
+<section class="feed" id="feed" role="status" aria-live="polite"></section>
+<div id="runResult" class="runresult" hidden></div>
+
+<section class="panels" id="panels"></section>
+
+<div class="sechead"><h2>Junction detail</h2><p>Select a signal on any map to see how each controller runs it.</p></div>
+
+<section class="card wide insp" id="inspector">
+  <h2 id="inspTitle">Junction inspector <small>green-light timeline per controller</small></h2>
+  <div id="inspBody" class="inspbody"><p class="hint">Select a junction ring on any of the three maps. The timeline shows its signal phases for the whole run under each controller: fixed timers switch at a constant rhythm, the AI controllers lengthen and shorten greens to follow the queues.</p></div>
+  <div class="legend" id="inspLegend"><span><i style="background:#2b8fd6"></i>Phase A green</span><span><i style="background:#c0489f"></i>Phase B green</span><span><i style="background:#f2a900"></i>Changing (yellow / all-red)</span></div>
+</section>
+
+<div class="sechead" id="results"><h2>Findings</h2><p>Averages over ten random-traffic runs per scenario.</p></div>
+
+<section class="verdict" id="verdict"></section>
+
+<section class="impact" id="impact"></section>
+
+<section class="champ" id="champ">
+  <div class="card"><h2>Ranking <small id="podSub">lowest average wait first</small></h2><div id="podium" class="podium"></div></div>
+  <div class="card"><h2>Multi-metric profile <small>scaled from worst (inner) to best (outer) on each axis</small></h2><canvas id="chartRadar" height="320"></canvas><div class="legend" id="radarLegend"></div></div>
+  <div class="card gaugecard"><h2>Best AI improvement <small>average wait vs Fixed 30 s</small></h2><canvas id="gauge" height="240"></canvas><div id="gaugeSub" class="gsub"></div></div>
+</section>
+
+<div class="sechead"><h2>Data</h2><p>Queues over time, average waiting and the full scorecard.</p></div>
+
+<section class="grid2" id="charts">
+  <div class="card"><h2>Live queues <small>vehicles waiting at red across the network · hover to inspect, click to jump</small></h2><canvas id="chartLive" height="260"></canvas><div id="liveLegend" class="legend"></div></div>
+  <div class="card"><h2>Average wait per vehicle <small id="barSub">10 random-traffic runs · mean ± std</small></h2><canvas id="chartBar" height="260"></canvas></div>
+</section>
+
+<section class="card wide">
+  <h2>Scorecard <small id="tblSub"></small></h2>
+  <div class="tablewrap"><table id="tbl"></table></div>
+</section>
+
+<section class="grid2" id="learning">
+  <div class="card"><h2>Improvement by scenario <small>% less waiting vs Fixed 30 s (higher is better)</small></h2><div id="heat"></div></div>
+  <div class="card"><h2>Training progress <small>average wait on unseen traffic during training</small></h2><canvas id="chartTrain" height="260"></canvas><div id="trainLegend" class="legend"></div></div>
+</section>
+
+<div class="sechead" id="robust" hidden><h2>Robustness</h2><p>How the controllers cope when conditions get harder than the training traffic.</p></div>
+<section class="grid2" id="robustCharts" hidden>
+  <div class="card"><h2>Demand stress test <small id="sweepSub">average wait as total traffic grows</small></h2><div class="cwrap"><canvas id="chartSweep" height="290"></canvas><div class="ctip" id="tipSweep" hidden></div></div><div id="sweepLegend" class="legend"></div><p class="takeaway" id="sweepNote"></p></div>
+  <div class="card"><h2>Camera and sensor failures <small id="failSub">average wait as detectors go dark</small></h2><div class="cwrap"><canvas id="chartFail" height="290"></canvas><div class="ctip" id="tipFail" hidden></div></div><div id="failLegend" class="legend"></div><p class="takeaway" id="failNote"></p></div>
+</section>
+<section class="card wide" id="statsCard" hidden>
+  <h2>Statistical confidence <small>Seconds of waiting saved per vehicle, paired over the same 10 random-traffic seeds, with a 95% confidence interval</small></h2>
+  <div class="tablewrap"><table id="statsTbl"></table></div>
+  <p class="fine" id="statsNote"></p>
+</section>
+
+<section class="card wide how">
+  <h2>Method</h2>
+  <div class="cols">
+    <div><h3 style="color:var(--c-fixed)">1 · Fixed timers</h3><p>Every signal alternates between its two phases on a stopwatch (30 s or 60 s). No sensors and no learning. This is the baseline.</p></div>
+    <div><h3 style="color:var(--c-central)">2 · Centralised brain</h3><p>One neural network (a DQN) receives queue counts from all <b id="nSig">—</b> signalised junctions and decides keep or switch for every one of them. It sees everything, but must learn one very large joint decision.</p></div>
+    <div><h3 style="color:var(--c-marl)">3 · Smart junctions</h3><p>Every junction runs its own small agent. It sees its own queues plus a summary of its neighbours' queues and phases, and learns to keep traffic flowing across junction boundaries (multi-agent reinforcement learning).</p></div>
+    <div><h3>Fair test</h3><p>All controllers face <b>exactly the same random traffic</b>: same seed, same vehicles, same routes. Every figure averages 10 different seeds that the models never saw during training.</p></div>
+  </div>
+  <p class="fine">Simulation notes: mesoscopic queue simulator on real Hyderabad road geometry (OpenStreetMap). Vehicles follow shortest-time routes, queues have finite length (spill-back blocks upstream junctions), and switching a signal costs 3 s of yellow and all-red. Traffic demand is synthetic, not measured Hyderabad counts; CO₂ and fuel figures are estimates from idle and moving emission factors. Results show the relative performance of control strategies inside this simulator, not a prediction for real roads.</p>
+</section>
+
+<section class="card wide faq" id="faq">
+  <h2>Questions and answers <small>Why the study is set up this way</small></h2>
+  <div class="faqgrid">
+    <details open><summary>Is this real Hyderabad traffic?</summary><p>The roads are real: junctions and road segments come from OpenStreetMap for the Hitech City to Gachibowli corridor. The vehicles are simulated. Demand is synthetic and tuned so that fixed 30 s timers are busy but not gridlocked. It follows typical rush-hour shapes, not measured counts. So the study shows how controllers compare, not what Hyderabad's traffic does today.</p></details>
+    <details><summary>Why is each run only 30 minutes?</summary><p>Each benchmark run simulates 30 minutes of traffic, with demand rising and falling inside that window. The AIs trained on 20-minute episodes, so the 30-minute test also checks that they hold up on a longer horizon. The page replays the recorded runs, so every viewer sees identical results.</p></details>
+    <details><summary>How fair is the comparison?</summary><p>Every controller drives the same roads with the same vehicles, routes and start times (same random seed). Results average 10 seeds the models never saw during training. The ± figures in the scorecard are the spread across those 10 seeds. Total: 6 scenarios × 5 controllers × 10 seeds = 300 runs.</p></details>
+    <details><summary>Why include max-pressure, a non-AI rule?</summary><p>It is an actuated rule from traffic engineering: it switches to the phase with the larger queue, discounted when the road ahead is already full, and never holds a green longer than 70 s. Without it, AI would only be compared with a stopwatch, which is easy to beat. Max-pressure is a much stronger reference, and the smart junctions beat it by only about 5 percentage points, so the honest conclusion is "slightly better", not "far better".</p></details>
+    <details><summary>Why does the central brain do worse than smart junctions?</summary><p>One network must choose keep or switch for 48 signals at once, and learns from a single city-wide reward, so it is hard to tell which signal caused a good or bad outcome. Each smart junction learns a small decision from a reward based on its own queues and its neighbours' queues, and all junctions share what they learn, so every step gives the network 48 training examples instead of one. A different or longer-trained central model could narrow the gap, so this result applies to the models trained here.</p></details>
+    <details><summary>Why is Fixed 60 s worse than Fixed 30 s?</summary><p>Longer greens mean longer reds for the opposite approach. On short links with finite storage, queues grow during a long red and spill back into the previous junction. Shorter cycles keep queues shorter here. In a different network, 60 s could be better.</p></details>
+    <details><summary>What does the central brain actually "see"?</summary><p>For each junction: waiting vehicles on each of the two phases (standing in for camera counts), how full the road ahead is, the current phase, how long it has been green and whether the signal is changing. Every 5 seconds it decides, for each junction, whether to keep or switch the phase. A signal must stay green for at least 8 s, and each switch costs 3 s of yellow and all-red.</p></details>
+    <details><summary>How are CO₂ and fuel calculated?</summary><p>They are estimates from time spent idling and moving, using fixed emission factors. Treat them as relative savings between controllers, not as measured emissions. The yearly figure assumes two rush hours a day for 365 days and is illustrative only.</p></details>
+    <details><summary>How were the stress and sensor-failure tests run?</summary><p>Both use the normal-day profile on 5 new seeds that were not used for training or the main benchmark. The stress test scales total demand from 0.5× to 2× (the AIs trained on 0.75× to 1.25×, so the top end is unseen). In the sensor test, a random share of junctions sees nothing and falls back to a 30 s timer, while the rest keep their controller. All numbers come from the same simulator and have the same limits as the main results.</p></details>
+    <details><summary>Could this run on real signals tomorrow?</summary><p>No. A real deployment needs working detectors or cameras, calibration against measured traffic, safety rules such as pedestrian phases and minimum greens, and a staged trial. This project shows the idea works in simulation and compares two ways of organising it.</p></details>
+    <details><summary>Why do the maps sometimes show vehicles waiting at green?</summary><p>A signal can be green while the queue ahead is still clearing. Roads have finite storage, so a full downstream road blocks the green. That is the spill-back effect the study models, and it is one reason coordination between neighbouring junctions helps.</p></details>
+  </div>
+</section>
+</main>
+
+<footer><div class="keys">Keyboard: <b>Space</b> play/pause · <b>R</b> restart · <b>T</b> auto-cycle · <b>B</b> controller links · <b>1–6</b> scenario · <b>← →</b> seek 60 s · <b>?</b> guide</div>Python traffic simulator · PyTorch DQN agents · JavaScript replay · Map data © OpenStreetMap contributors</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="help" class="modal" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-label="Guide">
+    <button class="mx" id="helpX" aria-label="Close">✕</button>
+    <h2>How to read this page</h2>
+    <p class="lead">Three copies of the same Hyderabad corridor run the <b>exact same random traffic</b>. Only the traffic-signal controller differs.</p>
+    <div class="mcols">
+      <div><h3 style="color:var(--c-fixed)">Left · Fixed timers</h3><p>Every signal alternates on a stopwatch. No sensors. The current practice.</p></div>
+      <div><h3 style="color:var(--c-central)">Middle · Central brain</h3><p>One AI sees every junction through queue counts and sets all signals.</p></div>
+      <div><h3 style="color:var(--c-marl)">Right · Smart junctions</h3><p>Each junction has its own AI that also listens to its neighbours.</p></div>
+    </div>
+    <h3>Reading the map</h3>
+    <ul>
+      <li><b>Road colour</b> goes green, amber, red as vehicles queue. Red means congested.</li>
+      <li><b>Blue dashes</b> are moving vehicles; <b>red dots</b> are vehicles waiting at a red signal.</li>
+      <li><b>Signal dots</b> show green, red or changing for each approach.</li>
+      <li>The panel outlined in its own colour has completed the most trips so far.</li>
+    </ul>
+    <h3>Things to try</h3>
+    <ul>
+      <li><b>Hover</b> a junction to see its live queue on all three maps.</li>
+      <li><b>Click</b> a junction to open its signal timeline below.</li>
+      <li>Select <b>Accident</b> or <b>Stadium surge</b> and compare how each controller copes.</li>
+      <li><b>Controller links</b> draws how each strategy is connected: stopwatch rings, data flowing to a central brain, or neighbours exchanging information.</li>
+    </ul>
+    <div class="kbd"><b>Space</b> play/pause <b>R</b> restart <b>T</b> auto-cycle <b>B</b> controller links <b>1–6</b> scenario <b>← →</b> seek <b>?</b> guide <b>Esc</b> close</div>
+  </div>
+</div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="app.js?v=15"></script>
+</body>
+</html>

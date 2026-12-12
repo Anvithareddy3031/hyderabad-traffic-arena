@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+deploy/
+.vercel/
+.env*
+models/*.log
+models/central_v1*
