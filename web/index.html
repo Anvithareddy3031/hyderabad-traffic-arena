@@ -6,7 +6,7 @@
 <title>Hyderabad Traffic Signal Control Study — Fixed timers vs Central AI vs Smart junctions</title>
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body id="top">
 
@@ -117,6 +117,22 @@
   <h2>Statistical confidence <small>Seconds of waiting saved per vehicle, paired over the same 10 random-traffic seeds, with a 95% confidence interval</small></h2>
   <div class="tablewrap"><table id="statsTbl"></table></div>
   <p class="fine" id="statsNote"></p>
+</section>
+
+<div class="sechead" id="camera"><h2>Camera monitor</h2><p>A separate Python and OpenCV prototype that counts vehicles in a video.</p></div>
+
+<section class="card wide cam">
+  <video controls muted loop playsinline preload="none" poster="media/monitor.jpg" width="768" height="518" aria-label="Recording of the vehicle monitor counting cars in a sample road video"><source src="media/monitor.webm" type="video/webm"></video>
+  <div>
+    <h2>Recorded run on a sample video <small>Not a live or Hyderabad camera</small></h2>
+    <ul>
+      <li>Each vehicle is detected, boxed and numbered, so it is counted once.</li>
+      <li>Stopped vehicles are marked, and a simple rule picks which zone gets green. The trained AI agents above are not used here.</li>
+      <li>Tested on this 30-second overhead clip only: 4 of 4 vehicles counted. No vehicle stops in it, so the light does not change.</li>
+    </ul>
+    <p><a href="https://github.com/Anvithareddy3031/hyderabad-traffic-arena/tree/main/vision">Code and how to run it</a></p>
+    <p class="fine">Detector: YOLOX-tiny. Source video: <a href="https://github.com/intel-iot-devkit/sample-videos">Intel sample-videos</a>, CC BY 4.0, with boxes and labels added.</p>
+  </div>
 </section>
 
 <section class="card wide how">

@@ -257,3 +257,9 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;line-height:1.8;padd
 .ctip div{display:flex;align-items:center;gap:6px;padding:1px 0}
 .ctip i{width:9px;height:9px;border-radius:2px;flex:none}
 .ctip span{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+
+/* ---------- camera monitor ---------- */
+.cam{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+.cam video{width:100%;height:auto;border-radius:8px;background:#000}
+.cam ul{margin:0 0 10px;padding-left:18px;color:var(--ink2);line-height:1.6}
+@media (max-width:900px){.cam{grid-template-columns:1fr}}
