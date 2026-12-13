@@ -16,6 +16,17 @@ python -m http.server 8765
 ```
 Open http://127.0.0.1:8765
 
+## Camera monitor (OpenCV)
+Counts vehicles from a video or webcam, tracks each one, marks which are stopped, and chooses the signal phase with an adaptive max-pressure style rule (not the trained DQN, which needs neighbouring-junction data).
+```
+python vision/monitor.py                          # sample video (overhead view)
+python vision/monitor.py --video road.mp4 --pick  # your footage: click two zones
+python vision/monitor.py --video 0 --pick         # webcam
+```
+Needs `opencv-python` and `vision/models/yolox_tiny.onnx` from the [YOLOX releases](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0). The sample video is `car-detection.mp4` from [intel-iot-devkit/sample-videos](https://github.com/intel-iot-devkit/sample-videos) (CC BY 4.0), placed in `vision/videos/`.
+
+Limits: tested only on that 30 s overhead clip (4 of 4 vehicles counted), not on a real junction. Overhead views need the `--overhead` flag. The signal decisions are a demonstration and control no real light.
+
 ## Rebuild everything
 ```
 python sim/build_network.py          # OSM json -> junction graph  (data/osm_raw.json is the download)

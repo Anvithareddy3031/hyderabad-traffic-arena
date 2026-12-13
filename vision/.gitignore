@@ -1,0 +1,5 @@
+models/*.onnx
+videos/
+output/
+__pycache__/
+zones.json
