@@ -23,7 +23,9 @@ python vision/monitor.py                          # sample video (overhead view)
 python vision/monitor.py --video road.mp4 --pick  # your footage: click two zones
 python vision/monitor.py --video 0 --pick         # webcam
 ```
-Needs `opencv-python` and `vision/models/yolox_tiny.onnx` from the [YOLOX releases](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0). The sample video is `car-detection.mp4` from [intel-iot-devkit/sample-videos](https://github.com/intel-iot-devkit/sample-videos) (CC BY 4.0), placed in `vision/videos/`.
+Detection runs in its own thread on the newest frame, so the picture keeps the video's speed (12.5 frames per second on the sample) while boxes are refreshed about 6 to 9 times a second on an 8-thread laptop CPU and carried forward in between.
+
+Needs `opencv-python`, optionally `onnxruntime` (faster detection), and `vision/models/yolox_tiny.onnx` from the [YOLOX releases](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0). The sample video is `car-detection.mp4` from [intel-iot-devkit/sample-videos](https://github.com/intel-iot-devkit/sample-videos) (CC BY 4.0), placed in `vision/videos/`.
 
 Limits: tested only on that 30 s overhead clip (4 of 4 vehicles counted), not on a real junction. Overhead views need the `--overhead` flag. The signal decisions are a demonstration and control no real light.
 

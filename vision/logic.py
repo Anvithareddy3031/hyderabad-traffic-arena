@@ -38,6 +38,18 @@ class Tracker:
         self.tracks = {k: v for k, v in self.tracks.items() if t - v["last"] <= self.max_missed}
         return seen
 
+    def box_at(self, tid, t, limit=0.4):
+        """Where the box should be at time t, from its recent speed (fills the gap between detections)."""
+        tr = self.tracks[tid]
+        x, y, w, h = tr["box"]
+        t1, x1, y1 = tr["pos"][-1]
+        earlier = [p for p in tr["pos"] if t1 - p[0] >= 0.15]
+        if not earlier:
+            return x, y, w, h
+        t0, x0, y0 = earlier[-1]
+        ahead = min(max(t - t1, 0.0), limit) / (t1 - t0)
+        return x + (x1 - x0) * ahead, y + (y1 - y0) * ahead, w, h
+
     def stopped(self, tid):
         """True when the vehicle has barely moved for the last `still_window` seconds."""
         tr = self.tracks[tid]

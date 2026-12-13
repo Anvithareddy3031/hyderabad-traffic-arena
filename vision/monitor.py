@@ -9,6 +9,7 @@ import argparse
 import csv
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -40,13 +41,13 @@ def pick_zones(frame):
     return [points[:4], points[4:]]
 
 
-def draw(frame, tracker, seen, zones, present, queued, total, signal):
+def draw(frame, tracker, seen, zones, present, queued, total, signal, t):
     h, w = frame.shape[:2]
     for i, poly in enumerate(zones):
         pts = (np.array(poly) * [w, h]).astype(int)
         cv2.polylines(frame, [pts], True, COLOURS[i], 2)
     for tid in seen:
-        x, y, bw, bh = map(int, tracker.tracks[tid]["box"])
+        x, y, bw, bh = map(int, tracker.box_at(tid, t))
         still = tracker.stopped(tid)
         colour = (40, 40, 230) if still else (80, 220, 80)
         cv2.rectangle(frame, (x, y), (x + bw, y + bh), colour, 2)
@@ -95,24 +96,37 @@ def main():
     out.mkdir(exist_ok=True)
     fps = cap.get(cv2.CAP_PROP_FPS) or 25
     writer, counted, rows = None, set(), []
-    started, t, index = time.time(), 0.0, 0
     h, w = frame.shape[:2]
+    detector(frame)  # warm up, so the first real frame is not slow
+    # The detector runs in its own thread and always takes the newest frame, so the picture never waits
+    # for it. A video file is played at its own speed, like a camera would deliver it.
+    pool = ThreadPoolExecutor(max_workers=1)
+    job, job_t, seen, detections, behind = None, 0.0, [], 0, 0.0
+    started, t, index = time.time(), 0.0, 0
 
     while ok:
+        if not live:
+            wait = started + index / fps - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            behind = max(behind, -wait)
         now = time.time() - started if live else index / fps
         dt, t = now - t, now
-        seen = tracker.update(detector(frame), t)
+        if job is not None and job.done():
+            seen = tracker.update(job.result(), job_t)
+            job, detections = None, detections + 1
+            counted.update(tid for tid in seen if tracker.tracks[tid]["hits"] >= 3)  # skip one-off false hits
+        if job is None:
+            job, job_t = pool.submit(detector, frame.copy()), t
         present, queued = [0, 0], [0, 0]
         for tid in seen:
-            x, y, bw, bh = tracker.tracks[tid]["box"]
+            x, y, bw, bh = tracker.box_at(tid, t)
             z = zone_of(((x + bw / 2) / w, (y + bh / 2) / h), zones)
-            if tracker.tracks[tid]["hits"] >= 3:  # ignore one-frame false detections
-                counted.add(tid)
             if z is not None:
                 present[z] += 1
                 queued[z] += tracker.stopped(tid)
         signal.step(queued, dt)
-        view = draw(frame, tracker, seen, zones, present, queued, len(counted), signal)
+        view = draw(frame, tracker, seen, zones, present, queued, len(counted), signal, t)
         if writer is None:
             writer = cv2.VideoWriter(str(out / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (view.shape[1], view.shape[0]))
         writer.write(view)
@@ -120,11 +134,13 @@ def main():
             rows.append([round(t, 1), *present, *queued, len(counted), signal.phase])
         if not args.headless:
             cv2.imshow("traffic monitor (q to quit)", view)
-            if cv2.waitKey(1 if live else max(1, int(1000 / fps - 40))) & 0xFF == ord("q"):
+            if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
         ok, frame = cap.read()
         index += 1
 
+    elapsed = time.time() - started
+    pool.shutdown()
     cap.release()
     writer.release()
     cv2.destroyAllWindows()
@@ -132,7 +148,10 @@ def main():
         c = csv.writer(f)
         c.writerow(["second", "vehicles_A", "vehicles_B", "stopped_A", "stopped_B", "total_seen", "green_phase"])
         c.writerows(rows)
-    print(f"frames {index}, video seconds {t:.1f}, vehicles counted {len(counted)}, processed in {time.time() - started:.0f}s")
+    print(f"frames {index} in {elapsed:.1f}s ({index / elapsed:.1f} shown per second), vehicles counted {len(counted)}")
+    print(f"detector: {detector.engine}, {detections / elapsed:.1f} detections per second")
+    if not live:
+        print(f"furthest the picture fell behind the video: {behind:.2f}s")
     print(f"saved {out / 'annotated.mp4'} and {out / 'counts.csv'}")
 
 

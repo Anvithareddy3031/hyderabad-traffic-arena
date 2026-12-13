@@ -51,3 +51,11 @@ def test_signal_stays_when_the_red_side_is_empty():
     for _ in range(200):
         s.step([0, 0], 1.0)
     assert s.state_for_zones() == ["GREEN", "RED"]
+
+
+def test_box_is_carried_forward_between_detections():
+    tr = Tracker()
+    for i in range(5):
+        tr.update([(100.0 + 20 * i, 50.0, 40.0, 30.0, 0.9, "car")], i * 0.2)  # 100 px per second
+    assert np.isclose(tr.box_at(1, 0.9)[0], 190.0)
+    assert np.isclose(tr.box_at(1, 9.0)[0], 220.0)  # never guesses more than 0.4 s ahead

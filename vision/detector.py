@@ -1,4 +1,9 @@
-"""Vehicle detection with YOLOX-tiny (COCO weights) run through OpenCV's DNN module."""
+"""Vehicle detection with YOLOX-tiny (COCO weights).
+
+Uses ONNX Runtime when it is installed (faster on CPU), otherwise OpenCV's DNN module.
+"""
+import os
+
 import cv2
 import numpy as np
 
@@ -46,11 +51,26 @@ def decode(raw, ratio, conf=0.35, nms=0.45, classes=VEHICLES):
 
 class Detector:
     def __init__(self, model_path, conf=0.35, overhead=False):
-        self.net = cv2.dnn.readNet(str(model_path))
+        try:
+            import onnxruntime as ort
+
+            options = ort.SessionOptions()
+            options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)  # all cores is slower
+            session = ort.InferenceSession(str(model_path), options, providers=["CPUExecutionProvider"])
+            name = session.get_inputs()[0].name
+            self.run, self.engine = (lambda blob: session.run(None, {name: blob})[0]), "onnxruntime"
+        except ImportError:
+            net = cv2.dnn.readNet(str(model_path))
+
+            def run(blob):
+                net.setInput(blob)
+                return net.forward()
+
+            self.run, self.engine = run, "opencv"
         self.conf = conf
         self.classes = OVERHEAD if overhead else VEHICLES
 
     def __call__(self, frame):
         canvas, r = letterbox(frame)
-        self.net.setInput(canvas.transpose(2, 0, 1)[None].astype(np.float32))
-        return decode(self.net.forward()[0], r, self.conf, classes=self.classes)
+        raw = self.run(canvas.transpose(2, 0, 1)[None].astype(np.float32))
+        return decode(raw[0], r, self.conf, classes=self.classes)
