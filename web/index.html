@@ -6,7 +6,7 @@
 <title>Hyderabad Traffic Signal Control Study — Fixed timers vs Central AI vs Smart junctions</title>
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body id="top">
 
@@ -117,6 +117,41 @@
   <h2>Statistical confidence <small>Seconds of waiting saved per vehicle, paired over the same 10 random-traffic seeds, with a 95% confidence interval</small></h2>
   <div class="tablewrap"><table id="statsTbl"></table></div>
   <p class="fine" id="statsNote"></p>
+</section>
+
+<div class="sechead" id="ambulance"><h2>Ambulance green corridor</h2><p>A* search finds the route and the signals ahead turn green.</p></div>
+
+<section class="card wide">
+  <h2>Effect of giving the ambulance priority <small>Average over 36 simulated runs per scenario: 12 trips, 3 traffic seeds, same traffic with and without priority</small></h2>
+  <div class="tablewrap"><table class="plain">
+    <thead><tr><th>Scenario</th><th>Without priority</th><th>With priority</th><th>Time saved</th><th>Extra wait for other vehicles</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Normal day</th><td>311 s</td><td class="win">273 s</td><td>38 s (12%)</td><td>+1.2 s</td></tr>
+      <tr><th scope="row">Evening rush</th><td>317 s</td><td class="win">273 s</td><td>44 s (14%)</td><td>+2.7 s</td></tr>
+    </tbody>
+  </table></div>
+  <p class="fine">The ambulance was faster with priority in 72 of 72 runs. It queues like any other vehicle (drivers moving aside is not modelled) and signals still keep their minimum green and yellow time. Other junctions are run by the smart-junction agents.</p>
+  <figure class="fig"><img src="media/astar.svg" alt="Map of one trip comparing the junctions searched by Dijkstra and by A*" width="840" height="400" loading="lazy">
+  <figcaption>One trip, the same route found by both. Over 2000 random trips, A* searched 18.6 junctions on average against Dijkstra's 35.5 (48% fewer), with the same route length every time.</figcaption></figure>
+</section>
+
+<div class="sechead" id="fuzzy"><h2>Fuzzy logic controller</h2><p>Hand-written rules such as "green road empty and red road waiting: switch".</p></div>
+
+<section class="card wide">
+  <h2>Average wait per vehicle <small>Same scenarios and 10 traffic seeds as the main benchmark</small></h2>
+  <div class="tablewrap"><table class="plain">
+    <thead><tr><th>Scenario</th><th>Fixed 30 s</th><th>Max-pressure</th><th>Fuzzy logic</th><th>Smart junctions</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Normal day</th><td>79.2 s</td><td>38.4 s</td><td>38.7 s</td><td class="win">33.9 s</td></tr>
+      <tr><th scope="row">Morning rush</th><td>94.5 s</td><td>39.5 s</td><td>38.0 s</td><td class="win">35.3 s</td></tr>
+      <tr><th scope="row">Evening rush</th><td>78.5 s</td><td>37.3 s</td><td>36.7 s</td><td class="win">33.0 s</td></tr>
+      <tr><th scope="row">Accident</th><td>90.8 s</td><td>40.2 s</td><td>40.4 s</td><td class="win">36.8 s</td></tr>
+      <tr><th scope="row">Heavy rain</th><td>85.0 s</td><td>38.8 s</td><td>39.4 s</td><td class="win">34.8 s</td></tr>
+      <tr><th scope="row">Stadium surge</th><td>82.9 s</td><td>40.2 s</td><td>39.8 s</td><td class="win">35.7 s</td></tr>
+      <tr><th scope="row">Average</th><td><b>85.2 s</b></td><td><b>39.1 s</b></td><td><b>38.8 s</b></td><td><b>34.9 s</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="fine">The rules were written by hand and not tuned on these results. They come out about level with max-pressure and behind the smart junctions. The fuzzy controller is not part of the replay maps above.</p>
 </section>
 
 <div class="sechead" id="camera"><h2>Camera monitor</h2><p>A separate Python and OpenCV prototype that counts vehicles in a video.</p></div>

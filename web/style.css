@@ -263,3 +263,13 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;line-height:1.8;padd
 .cam video{width:100%;height:auto;border-radius:8px;background:#000}
 .cam ul{margin:0 0 10px;padding-left:18px;color:var(--ink2);line-height:1.6}
 @media (max-width:900px){.cam{grid-template-columns:1fr}}
+
+/* ---------- extra result tables ---------- */
+table.plain{width:100%;border-collapse:collapse;font-size:13.5px}
+table.plain th,table.plain td{padding:8px 12px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+table.plain th:first-child{text-align:left}
+table.plain thead th{color:var(--mute);font-weight:600}
+table.plain td.win{color:var(--c-marl);font-weight:650}
+.fig{margin:14px 0 0}
+.fig img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.fig figcaption{margin-top:6px;font-size:12.5px;color:var(--mute)}
